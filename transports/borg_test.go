@@ -8,11 +8,53 @@ package transports
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/marcopaganini/logger"
 	"github.com/marcopaganini/netbackup/config"
 )
+
+type borgPatternExecutor struct {
+	FakeExecute
+	patterns string
+}
+
+func (e *borgPatternExecutor) Exec(args []string) error {
+	for _, arg := range args {
+		if path := strings.TrimPrefix(arg, "--patterns-from="); path != arg {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			e.patterns = string(data)
+		}
+	}
+	return e.FakeExecute.Exec(args)
+}
+
+func TestBorgIncludePatterns(t *testing.T) {
+	ctx := logger.WithLogger(context.Background(), logger.New(""))
+	cfg := &config.Config{
+		Name:      "reports",
+		SourceDir: "/var/data",
+		DestDir:   "/var/backup",
+		Include:   []string{"/var/data/reports/**"},
+		Exclude:   []string{"/var/data/cache"},
+	}
+	executor := &borgPatternExecutor{}
+	borg, err := NewBorgTransport(cfg, executor, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := borg.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	want := "+ /var/data/reports/**\n- /var/data/cache\n- **\n"
+	if executor.patterns != want {
+		t.Fatalf("patterns: got %q, want %q", executor.patterns, want)
+	}
+}
 
 func TestBorg(t *testing.T) {
 	casetests := []struct {
