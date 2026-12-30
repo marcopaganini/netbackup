@@ -32,10 +32,9 @@ func exists(fname string) bool {
 // Existing lines with the same format and name will be overwritten.
 // All other lines will remain intact.
 //
-// The function employs FLock() on a separate lockfile to prevent race
-// conditions when modifying to the original file. All writes go into a
-// temporary file that is atomically renamed to the final name once work is
-// done.
+// The function employs Flock() on a separate lockfile to prevent race
+// conditions when modifying the original file. All writes go into a temporary
+// file that is atomically renamed to the final name once work is done.
 func writeNodeTextFile(textfile string, name string) error {
 	dirname, fname := filepath.Split(textfile)
 
@@ -62,7 +61,8 @@ func writeNodeTextFile(textfile string, name string) error {
 
 	// Rebuild output without any previous lines with the same name
 	// and the new line added with the current unix timestamp.
-	matchname, err := regexp.Compile(`backup[\s]*{.*name="` + name + `".*`)
+	quotedName := regexp.QuoteMeta(fmt.Sprintf("%q", name))
+	matchname, err := regexp.Compile(`backup[\s]*{.*name=` + quotedName + `.*`)
 	if err != nil {
 		return err
 	}
