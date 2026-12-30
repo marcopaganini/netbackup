@@ -87,17 +87,11 @@ func (b *BorgTransport) Run(ctx context.Context) error {
 		}
 	}
 
-	// Build the borg patterns file (passed via --patterns-from) from the
-	// include and exclude lists. Borg treats "R <pattern>" as a recursive
-	// include and "- <pattern>" as an exclude; patterns are processed in
-	// order, with the first match winning. When includes are present we
-	// append a catch-all exclusion ("- **") so that "include" means "only
-	// these" (matching netbackup's documented convention for the other
-	// transports). Without that catch-all, borg would ignore include
-	// patterns and back up everything.
+	// Borg uses the first matching include or exclude pattern. When an
+	// include list is present, exclude paths that match none of the rules.
 	var filterPatterns []string
 	for _, v := range b.config.Include {
-		filterPatterns = append(filterPatterns, "R "+v)
+		filterPatterns = append(filterPatterns, "+ "+v)
 	}
 	for _, v := range b.config.Exclude {
 		filterPatterns = append(filterPatterns, "- "+v)
